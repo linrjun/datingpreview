@@ -1,0 +1,13 @@
+{
+  "assetDir": "GitHub Pages bundled assets",
+  "assets": [
+    {
+      "id": "illust_dating20",
+      "name": "illust_dating20",
+      "title": "Dalvi · illust_dating20",
+      "skeleton": "./assets/illust_dating20.skel",
+      "atlas": "./assets/illust_dating20.atlas",
+      "assetDir": "GitHub Pages bundled assets"
+    }
+  ]
+}

@@ -1,19 +1,612 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dating Spine Preview</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dalvi Â· illust_dating20 Spine Preview</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./vendor/spine-player.css" />
+  <script src="./vendor/spine-player.js"></script>
   <style>
-    html,body{margin:0;height:100%;background:#14161a;color:#e8edf2;font-family:Segoe UI,Arial,sans-serif}body{display:grid;place-items:center}.wrap{max-width:760px;padding:32px;text-align:center}a{color:#7ee0c4}.btn{display:inline-flex;margin-top:18px;padding:12px 18px;border:1px solid #347b6b;border-radius:6px;background:#1f4d43;color:#fff;text-decoration:none}.note{color:#9aa7b5;font-size:14px;line-height:1.6}
+    :root {
+      color-scheme: dark;
+      --bg: #14161a;
+      --panel: #20242a;
+      --panel-2: #292e35;
+      --line: #3b424c;
+      --text: #e8edf2;
+      --muted: #9aa7b5;
+      --accent: #60c2a8;
+      --warn: #f1b35b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      min-height: 100vh;
+    }
+
+    .stage {
+      position: relative;
+      min-width: 0;
+      background: #101114;
+      touch-action: none;
+    }
+
+    #player {
+      width: 100%;
+      height: 100vh;
+    }
+
+    .status {
+      position: absolute;
+      left: 16px;
+      bottom: 14px;
+      max-width: calc(100% - 32px);
+      padding: 7px 10px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 6px;
+      background: rgba(16,17,20,.76);
+      color: var(--muted);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .stage-arrow {
+      position: absolute;
+      top: 50%;
+      z-index: 3;
+      width: 44px;
+      height: 58px;
+      transform: translateY(-50%);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 6px;
+      background: rgba(16,17,20,.62);
+      color: var(--text);
+      font-size: 28px;
+      line-height: 1;
+      backdrop-filter: blur(4px);
+    }
+
+    .stage-arrow.left { left: 12px; }
+    .stage-arrow.right { right: 12px; }
+
+    .selection {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      z-index: 3;
+      max-width: calc(100% - 32px);
+      padding: 7px 10px;
+      border: 1px solid rgba(96,194,168,.55);
+      border-radius: 6px;
+      background: rgba(17,42,36,.78);
+      color: var(--text);
+      font-size: 12px;
+      pointer-events: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity .16s ease;
+    }
+
+    .selection.visible { opacity: 1; }
+
+    .tool-rail {
+      position: absolute;
+      left: 12px;
+      top: 76px;
+      z-index: 4;
+      display: none;
+      grid-template-columns: 1fr;
+      gap: 7px;
+      padding: 7px;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 6px;
+      background: rgba(16,17,20,.66);
+      backdrop-filter: blur(4px);
+    }
+
+    .tool-rail.visible { display: grid; }
+
+    .tool-rail button {
+      min-width: 58px;
+      min-height: 32px;
+      padding: 6px 8px;
+      background: rgba(41,46,53,.86);
+    }
+
+    .tool-rail button.active {
+      border-color: var(--accent);
+      background: #1f4d43;
+    }
+
+    .play-dot {
+      position: absolute;
+      z-index: 2;
+      width: 24px;
+      height: 24px;
+      border: 1px solid rgba(96,194,168,.58);
+      border-radius: 50%;
+      background: rgba(96,194,168,.13);
+      box-shadow: 0 0 18px rgba(96,194,168,.18);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+
+    .play-dot::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(232,237,242,.86);
+      transform: translate(-50%, -50%);
+    }
+
+    .play-dot.locked {
+      border-color: rgba(241,179,91,.48);
+      background: rgba(241,179,91,.10);
+    }
+
+    .play-dot.drag-ready {
+      border-color: rgba(232,237,242,.74);
+      background: rgba(232,237,242,.12);
+    }
+
+    aside {
+      height: 100vh;
+      overflow: auto;
+      border-left: 1px solid var(--line);
+      background: var(--panel);
+      padding: 14px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      font-weight: 650;
+    }
+
+    .meta {
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    section {
+      border-top: 1px solid var(--line);
+      padding: 13px 0;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    select,
+    input[type="search"],
+    input[type="number"] {
+      width: 100%;
+      min-height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #171a1f;
+      color: var(--text);
+      padding: 6px 8px;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 9px;
+    }
+
+    .inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      color: var(--text);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    button {
+      min-height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 10px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #1f4d43; border-color: #347b6b; }
+    button.warn { color: #ffe2b5; border-color: #6d5633; }
+    button.recording { background: #5b2630; border-color: #a14a5a; color: #ffe1e6; }
+
+    .button-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .download-link {
+      display: none;
+      min-height: 34px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #347b6b;
+      border-radius: 6px;
+      background: #1f4d43;
+      color: var(--text);
+      padding: 7px 10px;
+      font-size: 13px;
+      text-decoration: none;
+    }
+
+    .download-link.visible { display: flex; }
+
+    .slot-list {
+      height: 44vh;
+      min-height: 260px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #171a1f;
+    }
+
+    .slot-item {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px;
+      align-items: start;
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      font-size: 12px;
+    }
+
+    .slot-item:last-child { border-bottom: 0; }
+    .slot-item input { margin-top: 2px; }
+    .slot-item.selected { background: rgba(96,194,168,.14); }
+
+    .slot-name {
+      color: var(--text);
+      overflow-wrap: anywhere;
+      line-height: 1.25;
+    }
+
+    .slot-attachment {
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .stage {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        border-bottom: 1px solid var(--line);
+      }
+      #player {
+        height: 56svh;
+        min-height: 340px;
+      }
+      .status {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        max-width: none;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .selection {
+        left: 10px;
+        right: 10px;
+        top: 10px;
+        max-width: none;
+      }
+      .tool-rail {
+        left: 10px;
+        top: 54px;
+      }
+      .stage-arrow {
+        width: 40px;
+        height: 52px;
+        font-size: 24px;
+      }
+      .stage-arrow.left { left: 8px; }
+      .stage-arrow.right { right: 8px; }
+      aside {
+        height: auto;
+        min-height: 44svh;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        padding: 10px;
+      }
+      h1 {
+        margin-bottom: 6px;
+        font-size: 16px;
+      }
+      .meta {
+        max-height: 34px;
+        overflow: hidden;
+        font-size: 11px;
+      }
+      section {
+        padding: 10px 0;
+      }
+      .row {
+        grid-template-columns: minmax(0, 1fr) max-content;
+        gap: 8px;
+      }
+      select,
+      input[type="search"],
+      input[type="number"] {
+        min-height: 40px;
+        font-size: 16px;
+      }
+      input[type="range"] {
+        width: 100%;
+        min-height: 36px;
+      }
+      button {
+        min-height: 42px;
+        padding: 9px 10px;
+      }
+      .button-grid {
+        gap: 7px;
+      }
+      .slot-list {
+        height: 28svh;
+        min-height: 190px;
+      }
+      .slot-item {
+        padding: 9px 8px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      #player {
+        height: 52svh;
+        min-height: 300px;
+      }
+      .row {
+        grid-template-columns: 1fr;
+      }
+      .inline {
+        min-height: 28px;
+      }
+      .button-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .slot-list {
+        height: 24svh;
+      }
+    }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <h1>Dating Spine Preview</h1>
-    <p class="note">GitHub Pages deployment entry. The full Spine preview currently loads from the existing static preview host because the asset bundle contains binary Spine and texture files.</p>
-    <a class="btn" href="https://illust-dating18-spine-preview.netlify.app/">Open preview</a>
-    <p class="note">Repository: <a href="https://github.com/linrjun/datingpreview">linrjun/datingpreview</a></p>
+  <main class="app">
+    <div class="stage">
+      <div id="player"></div>
+      <button class="stage-arrow left" id="prevAnim" title="ä¸Šä¸€ä¸ªåŠ¨ç”»" aria-label="ä¸Šä¸€ä¸ªåŠ¨ç”»">â€¹</button>
+      <button class="stage-arrow right" id="nextAnim" title="ä¸‹ä¸€ä¸ªåŠ¨ç”»" aria-label="ä¸‹ä¸€ä¸ªåŠ¨ç”»">â€º</button>
+      <div class="tool-rail" id="toolRail" aria-label="è¯•ç©å·¥å…·"></div>
+      <div class="selection" id="selectionStatus">æœªé€‰ä¸­æ’æ§½</div>
+      <div class="status" id="status">åŠ è½½ä¸­...</div>
+    </div>
+
+    <aside>
+      <h1 id="assetTitle">Spine Preview</h1>
+      <div class="meta" id="meta">è¯»å– Spine èµ„æºä¸­...</div>
+
+      <section>
+        <h2>èµ„æº</h2>
+        <label>å½“å‰èµ„æº
+          <select id="assetSelect"></select>
+        </label>
+      </section>
+
+      <section>
+        <h2>åŠ¨ç”»è½¨é“</h2>
+        <div class="row">
+          <label>è½¨é“ 1
+            <select id="anim0"></select>
+          </label>
+          <label class="inline"><input id="loop0" type="checkbox" checked />å¾ªç¯</label>
+        </div>
+        <div class="row">
+          <label>è½¨é“ 2
+            <select id="anim1"></select>
+          </label>
+          <label class="inline"><input id="loop1" type="checkbox" checked />å¾ªç¯</label>
+        </div>
+        <div class="row">
+          <label>æ··åˆæ—¶é—´
+            <input id="mix" type="number" min="0" max="2" step="0.05" value="0.2" />
+          </label>
+          <label class="inline"><input id="singleTrack" type="checkbox" />åªæ’­è½¨é“ 1</label>
+        </div>
+        <div class="button-grid">
+          <button class="primary" id="play">æ’­æ”¾</button>
+          <button id="clear1">åœæ­¢è½¨é“ 2</button>
+          <button id="setupPose">é‡ç½®å§¿åŠ¿</button>
+          <button class="warn" id="stopAll">åœæ­¢å…¨éƒ¨</button>
+          <button id="record">å¼€å§‹å½•åˆ¶</button>
+          <a class="download-link" id="downloadRecording" download="spine-recording.webm">ä¸‹è½½å½•åˆ¶</a>
+        </div>
+      </section>
+
+      <section>
+        <h2>è¯•ç©æ¨¡å¼</h2>
+        <div class="button-grid">
+          <button class="primary" id="playModeToggle">Play</button>
+          <button id="playModeReset">é‡ç½®è¯•ç©</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>è§†å›¾</h2>
+        <label>ç¼©æ”¾
+          <input id="zoom" type="range" min="1" max="40" step="0.5" value="1" />
+        </label>
+        <div class="row">
+          <label>æ°´å¹³
+            <input id="panX" type="number" step="100" value="0" />
+          </label>
+          <label>å‚ç›´
+            <input id="panY" type="number" step="100" value="0" />
+          </label>
+        </div>
+        <div class="button-grid">
+          <button id="fitView">é€‚é…</button>
+          <button id="resetView">é‡ç½®è§†å›¾</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>æ’æ§½æ˜¾éš</h2>
+        <label>æœç´¢æ’æ§½æˆ–é™„ä»¶
+          <input id="slotSearch" type="search" placeholder="ä¾‹å¦‚ eye / BG / arm" />
+        </label>
+        <div class="button-grid" style="margin: 9px 0;">
+          <button id="showAll">å…¨éƒ¨æ˜¾ç¤º</button>
+          <button id="hideFiltered">éšè—ç­›é€‰é¡¹</button>
+        </div>
+        <div class="slot-list" id="slotList"></div>
+      </section>
+    </aside>
   </main>
-</body>
-</html>
+
+  <script>
+    const state = {
+      player: null,
+      skeleton: null,
+      metadata: null,
+      assets: [],
+      assetId: "",
+      hiddenSlots: new Set(),
+      slotRows: [],
+      baseViewport: null,
+      selectedSlot: null,
+      settingsReady: false,
+      recorder: null,
+      recordingChunks: [],
+      recordingUrl: null,
+      recordingStartedAt: 0,
+      overlayLoopStarted: false,
+      overlayDrawHooked: false,
+      playMode: {
+        enabled: false,
+        tool: "hand",
+        points: [],
+        chains: {},
+        endTimer: null,
+        waitDrag: null,
+        dragging: null,
+        dots: [],
+      },
+    };
+    window.previewState = state;
+    window.spineRuntime = typeof spine !== "undefined" ? spine : null;
+
+    const $ = (id) => document.getElementById(id);
+    const VIEW_SETTINGS_VERSION = 2;
+
+    function setStatus(text) {
+      $("status").textContent = text;
+    }
+
+    function currentSettingsKey() {
+      return `spinePreviewSettings:${state.assetId || "default"}`;
+    }
+
+    function getSettings() {
+      try {
+        return JSON.parse(
+          localStorage.getItem(currentSettingsKey()) ||
+          localStorage.getItem("spinePreviewSettings") ||
+          "{}"
+        );
+      } catch {
+        return {};
+      }
+    }
+
+    function saveSettings() {
+      if (!state.settingsReady) return;
+      const settings = {
+        anim0: $("anim0").value,
+        anim1: $("anim1").value,
+        loop0: $("loop0").checked,
+        loop1: $("loop1").checked,
+        singleTrack: $("singleTrack").checked,
+        mix: $("mix").value,
+        zoom: $("zoom").value,
+        panX: $("panX").value,
+        panY: $("panY").value,
+        viewVersion: VIEW_SETTINGS_VERSION,
+        hiddenSlots: Array.from(state.hiddenSlots),
+      };
+      localStorage.setItem(currentSettingsKey(), JSON.stringify(settings));
+      if (state.assetId) localStorage.setItem("spinePreviewAssetId", state.assetId);
+    }
+
+    function clearPlayEndTimer() {
+      if (state.playMode.endTimer) {
+        clearTimeout(state.playMode.endTimer);
+        state.playMode.endTimer = null;
+      }
+    }
+
+    function resetPlayState(keepTrack = false) {
+      clearPlayEndTimer();
+      state.playMode.chains = {};
+      state.playMode.waitDrag = null;
+      state.playMode.dragging = null;
+      if (!keepTrack && state.player) state.player.animationState.clearTrack(1);
+      updatePlayDots();
+    }
+
+    function restoreSettings() {
+      const settings = getSettings();
+      const animations = state.metadata.anóO<¶‰Ëkºwµçl(€€€€€€ ‰Ñ½½±I…¥°ˆ¤¹±…ÍÍ1¥ÍĞ¹Ñ½±” ‰Ù¥Í¥‰±”ˆ°•¹…‰±•¤ì(€€€€€É•Í•ÑA±…åMÑ…Ñ”¡ÑÉÕ”¤ì(€€€€€¥˜€¡•¹…‰±•¤ì(€€€€€€€½¹ÍĞ…¹¥µ…Ñ¥½¹Ì€ôÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹…¹¥µ…Ñ¥½¹Ìñğmtì(€€€€€€€½¹ÍĞ¥‘±”€ô…¹¥µ…Ñ¥½¹Ì¹¥¹±Õ‘•Ì ‰¥‘±”Äˆ¤€ü€‰¥‘±”Äˆ€è…¹¥µ…Ñ¥½¹ÍlÁtì(€€€€€€€¥˜€¡¥‘±”¤ì(€€€€€€€€€€ ‰…¹¥´Àˆ¤¹Ù…±Õ”€ô¥‘±”ì(€€€€€€€€€€ ‰±½½ÀÀˆ¤¹¡•­•€ôÑÉÕ”ì(€€€€€€€€€Á±…åQÉ…¬ À°¥‘±”°ÑÉÕ”¤ì(€€€€€€€ô(€€€€€€€ÍÑ…Ñ”¹Á±…å•È¹…¹¥µ…Ñ¥½¹MÑ…Ñ”¹±•…ÉQÉ…¬ Ä¤ì(€€€€€€€‰Õ¥±‘A±…åA½¥¹ÑÌ ¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ¡ƒ¢¾W:§š¢‡–ò<è€‘íÍÑ…Ñ”¹Á±…å5½‘”¹Á½¥¹ÑÌ¹±•¹Ñ¡ôƒ’â«¢›
+å€¤ì(€€€€€ô•±Í”ì(€€€€€€€ÕÁ‘…Ñ•A±…å½ÑÌ ¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ ‹–ŞË¦–ë¢¾W:§š¢‡–ò<ˆ¤ì(€€€€€ô(€€€ô((€€€™Õ¹Ñ¥½¸•ÑÑÑ…¡µ•¹Ñ	½Õ¹‘Ì¡Í±½Ğ¤ì(€€€€€½¹ÍĞ…ÑÑ…¡µ•¹Ğ€ôÍ±½Ğ¹•ÑÑÑ…¡µ•¹Ğ ¤ì(€€€€€¥˜€ ……ÑÑ…¡µ•¹Ğ¤É•ÑÕÉ¸¹Õ±°ì(€€€€€±•ĞÙ•ÉÑ¥•Ì€ô¹Õ±°ì(€€€€€¥˜€¡…ÑÑ…¡µ•¹Ğ¥¹ÍÑ…¹•½˜İ¥¹‘½Ü¹ÍÁ¥¹•IÕ¹Ñ¥µ”¹I•¥½¹ÑÑ…¡µ•¹Ğ¤ì(€€€€€€€Ù•ÉÑ¥•Ì€ô¹•ÜÉÉ…ä à¤ì(€€€€€€€…ÑÑ…¡µ•¹Ğ¹½µÁÕÑ•]½É±‘Y•ÉÑ¥•Ì¡Í±½Ğ°Ù•ÉÑ¥•Ì°€À°€È¤ì(€€€€€ô•±Í”¥˜€¡…ÑÑ…¡µ•¹Ğ¥¹ÍÑ…¹•½˜İ¥¹‘½Ü¹ÍÁ¥¹•IÕ¹Ñ¥µ”¹5•Í¡ÑÑ…¡µ•¹Ğ¤ì(€€€€€€€Ù•ÉÑ¥•Ì€ô¹•ÜÉÉ…ä¡…ÑÑ…¡µ•¹Ğ¹İ½É±‘Y•ÉÑ¥•Í1•¹Ñ ¤ì(€€€€€€€…ÑÑ…¡µ•¹Ğ¹½µÁÕÑ•]½É±‘Y•ÉÑ¥•Ì¡Í±½Ğ°€À°…ÑÑ…¡µ•¹Ğ¹İ½É±‘Y•ÉÑ¥•Í1•¹Ñ °Ù•ÉÑ¥•Ì°€À°€È¤ì(€€€€€ô(€€€€€¥˜€ …Ù•ÉÑ¥•ÌñğÙ•ÉÑ¥•Ì¹±•¹Ñ €ğ€È¤É•ÑÕÉ¸¹Õ±°ì(€€€€€±•Ğµ¥¹`€ô%¹™¥¹¥Ñäì(€€€€€±•Ğµ¥¹d€ô%¹™¥¹¥Ñäì(€€€€€±•Ğµ…á`€ô€µ%¹™¥¹¥Ñäì(€€€€€±•Ğµ…ád€ô€µ%¹™¥¹¥Ñäì(€€€€€™½È€¡±•Ğ¤€ô€Àì¤€ğÙ•ÉÑ¥•Ì¹±•¹Ñ ì¤€¬ô€È¤ì(€€€€€€€µ¥¹`€ô5…Ñ ¹µ¥¸¡µ¥¹`°Ù•ÉÑ¥•Ím¥t¤ì(€€€€€€€µ¥¹d€ô5…Ñ ¹µ¥¸¡µ¥¹d°Ù•ÉÑ¥•Ím¤€¬€Åt¤ì(€€€€€€€µ…á`€ô5…Ñ ¹µ…à¡µ…á`°Ù•ÉÑ¥•Ím¥t¤ì(€€€€€€€µ…ád€ô5…Ñ ¹µ…à¡µ…ád°Ù•ÉÑ¥•Ím¤€¬€Åt¤ì(€€€€€ô(€€€€€¥˜€ …9Õµ‰•È¹¥Í¥¹¥Ñ”¡µ¥¹`¤ñğµ…á`€ğôµ¥¹`ñğµ…ád€ğôµ¥¹d¤É•ÑÕÉ¸¹Õ±°ì(€€€€€É•ÑÕÉ¸ìµ¥¹`°µ¥¹d°µ…á`°µ…ád°…É•„è€¡µ…á`€´µ¥¹`¤€¨€¡µ…ád€´µ¥¹d¤ôì(€€€ô((€€€™Õ¹Ñ¥½¸Í•±•ÑM±½ÑĞ¡±¥•¹Ñ`°±¥•¹Ñd¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹Í­•±•Ñ½¸¤É•ÑÕÉ¸ì(€€€€€½¹ÍĞÁ½¥¹Ğ€ôÍÉ••¹Q½]½É±¡±¥•¹Ñ`°±¥•¹Ñd¤ì(€€€€€¥˜€ …Á½¥¹Ğ¤É•ÑÕÉ¸ì(€€€€€±•Ğ‰•ÍĞ€ô¹Õ±°ì(€€€€€½¹ÍĞÍ±½ÑÌ€ôÍÑ…Ñ”¹Í­•±•Ñ½¸¹‘É…İ=É‘•ÈñğÍÑ…Ñ”¹Í­•±•Ñ½¸¹Í±½ÑÌì(€€€€€™½È€¡±•Ğ¤€ôÍ±½ÑÌ¹±•¹Ñ €´€Äì¤€øô€Àì¤´´¤ì(€€€€€€€½¹ÍĞÍ±½Ğ€ôÍ±½ÑÍm¥tì(€€€€€€€½¹ÍĞ‰½Õ¹‘Ì€ô•ÑÑÑ…¡µ•¹Ñ	½Õ¹‘Ì¡Í±½Ğ¤ì(€€€€€€€¥˜€ …‰½Õ¹‘Ì¤½¹Ñ¥¹Õ”ì(€€€€€€€¥˜€ (€€€€€€€€€Á½¥¹Ğ¹à€øô‰½Õ¹‘Ì¹µ¥¹`€˜˜(€€€€€€€€€Á½¥¹Ğ¹à€ğô‰½Õ¹‘Ì¹µ…á`€˜˜(€€€€€€€€€Á½¥¹Ğ¹ä€øô‰½Õ¹‘Ì¹µ¥¹d€˜˜(€€€€€€€€€Á½¥¹Ğ¹ä€ğô‰½Õ¹‘Ì¹µ…ád(€€€€€€€€¤ì(€€€€€€€€€‰•ÍĞ€ôì¹…µ”èÍ±½Ğ¹‘…Ñ„¹¹…µ”°…ÑÑ…¡µ•¹ĞèÍ±½Ğ¹•ÑÑÑ…¡µ•¹Ğ ¤ü¹¹…µ”ñğ€ˆˆ°‰½Õ¹‘Ìôì(€€€€€€€€€‰É•…¬ì(€€€€€€€ô(€€€€€ô(€€€€€¥˜€ …‰•ÍĞ¤ì(€€€€€€€Í•ÑM•±•Ñ•‘M±½Ğ¡¹Õ±°¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ ‹šr«¦'’â·š>Kšôˆ¤ì(€€€€€€€É•ÑÕÉ¸ì(€€€€€ô(€€€€€Í•ÑM•±•Ñ•‘M±½Ğ¡‰•ÍĞ¹¹…µ”¤ì(€€€€€Í•ÑMÑ…ÑÕÌ¡ƒ¦'’â·š>Kšôè€‘í‰•ÍĞ¹¹…µ•÷¾ò3š2$ ƒ¦jC¢^<¿šbû’é€¤ì(€€€ô((€€€™Õ¹Ñ¥½¸Í•ÑM•±•Ñ•‘M±½Ğ¡Í±½Ñ9…µ”¤ì(€€€€€ÍÑ…Ñ”¹Í•±•Ñ•‘M±½Ğ€ôÍ±½Ñ9…µ”ì(€€€€€½¹ÍĞÍ•±•Ñ¥½¸€ô€ ‰Í•±•Ñ¥½¹MÑ…ÑÕÌˆ¤ì(€€€€€¥˜€ …Í±½Ñ9…µ”¤ì(€€€€€€€Í•±•Ñ¥½¸¹Ñ•áÑ½¹Ñ•¹Ğ€ô€‹šr«¦'’â·š>Kšôˆì(€€€€€€€Í•±•Ñ¥½¸¹±…ÍÍ1¥ÍĞ¹É•µ½Ù” ‰Ù¥Í¥‰±”ˆ¤ì(€€€€€ô•±Í”ì(€€€€€€€Í•±•Ñ¥½¸¹Ñ•áÑ½¹Ñ•¹Ğ€ôƒ¦'’â´è€‘íÍ±½Ñ9…µ•õ€ì(€€€€€€€Í•±•Ñ¥½¸¹±…ÍÍ1¥ÍĞ¹…‘ ‰Ù¥Í¥‰±”ˆ¤ì(€€€€€ô(€€€€€ÕÁ‘…Ñ•M±½ÑI½İÍ¡•­• ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸Ñ½±•M•±•Ñ•‘M±½Ğ ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹Í•±•Ñ•‘M±½Ğ¤É•ÑÕÉ¸ì(€€€€€Í•ÑM±½ÑY¥Í¥‰±”¡ÍÑ…Ñ”¹Í•±•Ñ•‘M±½Ğ°ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹¡…Ì¡ÍÑ…Ñ”¹Í•±•Ñ•‘M±½Ğ¤¤ì(€€€ô((€€€™Õ¹Ñ¥½¸±•…ÉQÉ…¬Ä ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹Á±…å•È¤É•ÑÕÉ¸ì(€€€€€É•Í•ÑA±…åMÑ…Ñ”¡ÑÉÕ”¤ì(€€€€€ÍÑ…Ñ”¹Á±…å•È¹…¹¥µ…Ñ¥½¹MÑ…Ñ”¹±•…ÉQÉ…¬ Ä¤ì(€€€€€Í•ÑMÑ…ÑÕÌ ‹–ŞË–sš¶‹¢ö£¦L€Èˆ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸ÍÑ½Á±° ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹Á±…å•È¤É•ÑÕÉ¸ì(€€€€€É•Í•ÑA±…åMÑ…Ñ”¡ÑÉÕ”¤ì(€€€€€ÍÑ…Ñ”¹Á±…å•È¹…¹¥µ…Ñ¥½¹MÑ…Ñ”¹±•…ÉQÉ…­Ì ¤ì(€€€€€Í•ÑMÑ…ÑÕÌ ‹–ŞË–sš¶‹–£¦£–*£Rìˆ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸•ÑI•½É‘•É5¥µ•QåÁ” ¤ì(€€€€€½¹ÍĞÑåÁ•Ì€ôl(€€€€€€€€‰Ù¥‘•¼½İ•‰´í½‘•ÌõÙÀäˆ°(€€€€€€€€‰Ù¥‘•¼½İ•‰´í½‘•ÌõÙÀàˆ°(€€€€€€€€‰Ù¥‘•¼½İ•‰´ˆ°(€€€€€tì(€€€€€É•ÑÕÉ¸ÑåÁ•Ì¹™¥¹ ¡ÑåÁ”¤€ôø5•‘¥…I•½É‘•È¹¥ÍQåÁ•MÕÁÁ½ÉÑ•¡ÑåÁ”¤¤ñğ€ˆˆì(€€€ô((€€€™Õ¹Ñ¥½¸ÕÁ‘…Ñ•I•½É‘¥¹U¤¡¥ÍI•½É‘¥¹œ¤ì(€€€€€½¹ÍĞ‰ÕÑÑ½¸€ô€ ‰É•½Éˆ¤ì(€€€€€‰ÕÑÑ½¸¹Ñ•áÑ½¹Ñ•¹Ğ€ô¥ÍI•½É‘¥¹œ€ü€‹–sš¶‹–öW–"Øˆ€è€‹–ò–/–öW–"Øˆì(€€€€€‰ÕÑÑ½¸¹±…ÍÍ1¥ÍĞ¹Ñ½±” ‰É•½É‘¥¹œˆ°¥ÍI•½É‘¥¹œ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸ÍÑ…ÉÑI•½É‘¥¹œ ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹Á±…å•Èñğ€…ÍÑ…Ñ”¹Á±…å•È¹…¹Ù…Ì¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ ‹šJ·šRû–f£šr«–ÂÇî«¾ò3š^ƒšÎW–öW–"Øˆ¤ì(€€€€€€€É•ÑÕÉ¸ì(€€€€€ô(€€€€€¥˜€ …İ¥¹‘½Ü¹5•‘¥…I•½É‘•Èñğ€…ÍÑ…Ñ”¹Á±…å•È¹…¹Ù…Ì¹…ÁÑÕÉ•MÑÉ•…´¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ ‹–öO–&7šÖ?¢#–f£’â7šR¿š2–öW–"Øˆ¤ì(€€€€€€€É•ÑÕÉ¸ì(€€€€€ô(€€€€€¥˜€¡ÍÑ…Ñ”¹É•½É‘¥¹UÉ°¤ì(€€€€€€€UI0¹É•Ù½­•=‰©•ÑUI0¡ÍÑ…Ñ”¹É•½É‘¥¹UÉ°¤ì(€€€€€€€ÍÑ…Ñ”¹É•½É‘¥¹UÉ°€ô¹Õ±°ì(€€€€€ô(€€€€€€ ‰‘½İ¹±½…‘I•½É‘¥¹œˆ¤¹±…ÍÍ1¥ÍĞ¹É•µ½Ù” ‰Ù¥Í¥‰±”ˆ¤ì(€€€€€ÍÑ…Ñ”¹É•½É‘¥¹¡Õ¹­Ì€ômtì(€€€€€½¹ÍĞÍÑÉ•…´€ôÍÑ…Ñ”¹Á±…å•È¹…¹Ù…Ì¹…ÁÑÕÉ•MÑÉ•…´ ØÀ¤ì(€€€€€½¹ÍĞµ¥µ•QåÁ”€ô•ÑI•½É‘•É5¥µ•QåÁ” ¤ì(€€€€€½¹ÍĞ½ÁÑ¥½¹Ì€ôµ¥µ•QåÁ”€üìµ¥µ•QåÁ”ô€èÕ¹‘•™¥¹•ì(€€€€€ÍÑ…Ñ”¹É•½É‘•È€ô¹•Ü5•‘¥…I•½É‘•È¡ÍÑÉ•…´°½ÁÑ¥½¹Ì¤ì(€€€€€ÍÑ…Ñ”¹É•½É‘•È¹½¹‘…Ñ……Ù…¥±…‰±”€ô€¡•Ù•¹Ğ¤€ôøì(€€€€€€€¥˜€¡•Ù•¹Ğ¹‘…Ñ„€˜˜•Ù•¹Ğ¹‘…Ñ„¹Í¥é”¤ÍÑ…Ñ”¹É•½É‘¥¹¡Õ¹­Ì¹ÁÕÍ ¡•Ù•¹Ğ¹‘…Ñ„¤ì(€€€€€ôì(€€€€€ÍÑ…Ñ”¹É•½É‘•È¹½¹ÍÑ½À€ô€ ¤€ôøì(€€€€€€€½¹ÍĞ‰±½ˆ€ô¹•Ü	±½ˆ¡ÍÑ…Ñ”¹É•½É‘¥¹¡Õ¹­Ì°ìÑåÁ”èÍÑ…Ñ”¹É•½É‘•È¹µ¥µ•QåÁ”ñğ€‰Ù¥‘•¼½İ•‰´ˆô¤ì(€€€€€€€ÍÑ…Ñ”¹É•½É‘¥¹UÉ°€ôUI0¹É•…Ñ•=‰©•ÑUI0¡‰±½ˆ¤ì(€€€€€€€½¹ÍĞ±¥¹¬€ô€ ‰‘½İ¹±½…‘I•½É‘¥¹œˆ¤ì(€€€€€€€±¥¹¬¹¡É•˜€ôÍÑ…Ñ”¹É•½É‘¥¹UÉ°ì(€€€€€€€±¥¹¬¹‘½İ¹±½…€ôÍÁ¥¹”µÉ•½É‘¥¹œ´‘í¹•Ü…Ñ” ¤¹Ñ½%M=MÑÉ¥¹œ ¤¹É•Á±…” ½lè¹t½œ°€ˆ´ˆ¥ô¹İ•‰µ€ì(€€€€€€€±¥¹¬¹±…ÍÍ1¥ÍĞ¹…‘ ‰Ù¥Í¥‰±”ˆ¤ì(€€€€€€€ÍÑ…Ñ”¹É•½É‘•È€ô¹Õ±°ì(€€€€€€€ÕÁ‘…Ñ•I•½É‘¥¹U¤¡™…±Í”¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ¡ƒ–öW–"Û–º3š"@è€‘ì¡‰±½ˆ¹Í¥é”€¼€ÄÀÈĞ€¼€ÄÀÈĞ¤¹Ñ½¥á• È¥ô5	€¤ì(€€€€€ôì(€€€€€ÍÑ…Ñ”¹É•½É‘•È¹ÍÑ…ÉĞ ÈÔÀ¤ì(€€€€€ÍÑ…Ñ”¹É•½É‘¥¹MÑ…ÉÑ•‘Ğ€ôÁ•É™½Éµ…¹”¹¹½Ü ¤ì(€€€€€ÕÁ‘…Ñ•I•½É‘¥¹U¤¡ÑÉÕ”¤ì(€€€€€ÍÑ…Ñ”¹Á±…å•È¹Á±…ä ¤ì(€€€€€Í•ÑMÑ…ÑÕÌ ‹–öW–"Û’â´¸¸¸ˆ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸ÍÑ½ÁI•½É‘¥¹œ ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹É•½É‘•È¤É•ÑÕÉ¸ì(€€€€€ÍÑ…Ñ”¹É•½É‘•È¹ÍÑ½À ¤ì(€€€€€™½È€¡½¹ÍĞÑÉ…¬½˜ÍÑ…Ñ”¹É•½É‘•È¹ÍÑÉ•…´¹•ÑQÉ…­Ì ¤¤ÑÉ…¬¹ÍÑ½À ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸Ñ½±•I•½É‘¥¹œ ¤ì(€€€€€¥˜€¡ÍÑ…Ñ”¹É•½É‘•È€˜˜ÍÑ…Ñ”¹É•½É‘•È¹ÍÑ…Ñ”€ôôô€‰É•½É‘¥¹œˆ¤ì(€€€€€€€ÍÑ½ÁI•½É‘¥¹œ ¤ì(€€€€€ô•±Í”ì(€€€€€€€ÍÑ…ÉÑI•½É‘¥¹œ ¤ì(€€€€€ô(€€€ô((€€€™Õ¹Ñ¥½¸É•Í•ÑA½Í” ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹Í­•±•Ñ½¸ñğ€…ÍÑ…Ñ”¹Á±…å•È¤É•ÑÕÉ¸ì(€€€€€ÍÑ…Ñ”¹Á±…å•È¹…¹¥µ…Ñ¥½¹MÑ…Ñ”¹±•…ÉQÉ…­Ì ¤ì(€€€€€ÍÑ…Ñ”¹Í­•±•Ñ½¸¹Í•ÑQ½M•ÑÕÁA½Í” ¤ì(€€€€€…ÁÁ±å!¥‘‘•¹M±½ÑÌ ¤ì(€€€€€Í•ÑMÑ…ÑÕÌ ‹–ŞË¦7ö»–"ÀÍ•ÑÕÀÁ½Í”ˆ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸…ÁÁ±å!¥‘‘•¹M±½ÑÌ ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹Í­•±•Ñ½¸¤É•ÑÕÉ¸ì(€€€€€™½È€¡½¹ÍĞÍ±½Ñ9…µ”½˜ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¤ì(€€€€€€€½¹ÍĞÍ±½Ğ€ôÍÑ…Ñ”¹Í­•±•Ñ½¸¹™¥¹‘M±½Ğ¡Í±½Ñ9…µ”¤ì(€€€€€€€¥˜€¡Í±½Ğ¤Í±½Ğ¹Í•ÑÑÑ…¡µ•¹Ğ¡¹Õ±°¤ì(€€€€€ô(€€€ô((€€€™Õ¹Ñ¥½¸Í•ÑM±½ÑY¥Í¥‰±”¡Í±½Ñ9…µ”°Ù¥Í¥‰±”¤ì(€€€€€¥˜€¡Ù¥Í¥‰±”¤ì(€€€€€€€ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹‘•±•Ñ”¡Í±½Ñ9…µ”¤ì(€€€€€€€¥˜€¡ÍÑ…Ñ”¹Í­•±•Ñ½¸€˜˜ÍÑ…Ñ”¹Á±…å•È¤ì(€€€€€€€€€ÍÑ…Ñ”¹Á±…å•È¹…¹¥µ…Ñ¥½¹MÑ…Ñ”¹…ÁÁ±ä¡ÍÑ…Ñ”¹Í­•±•Ñ½¸¤ì(€€€€€€€€€ÍÑ…Ñ”¹Í­•±•Ñ½¸¹ÕÁ‘…Ñ•]½É±‘QÉ…¹Í™½É´ ¤ì(€€€€€€€ô(€€€€€ô•±Í”ì(€€€€€€€ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹…‘¡Í±½Ñ9…µ”¤ì(€€€€€ô(€€€€€…ÁÁ±å!¥‘‘•¹M±½ÑÌ ¤ì(€€€€€ÕÁ‘…Ñ•M±½ÑI½İÍ¡•­• ¤ì(€€€€€Í•ÑMÑ…ÑÕÌ¡ƒ¦jC¢^?š>Kšôè€‘íÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹Í¥é•õ€¤ì(€€€€€Í…Ù•M•ÑÑ¥¹Ì ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸ÕÁ‘…Ñ•M±½ÑI½İÍ¡•­• ¤ì(€€€€€™½È€¡½¹ÍĞÉ½Ü½˜ÍÑ…Ñ”¹Í±½ÑI½İÌ¤ì(€€€€€€€É½Ü¹¡•­‰½à¹¡•­•€ô€…ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹¡…Ì¡É½Ü¹Í±½Ğ¹¹…µ”¤ì(€€€€€€€É½Ü¹•±•µ•¹Ğ¹±…ÍÍ1¥ÍĞ¹Ñ½±” ‰Í•±•Ñ•ˆ°É½Ü¹Í±½Ğ¹¹…µ”€ôôôÍÑ…Ñ”¹Í•±•Ñ•‘M±½Ğ¤ì(€€€€€ô(€€€ô((€€€™Õ¹Ñ¥½¸É•¹‘•ÉM±½ÑÌ ¤ì(€€€€€½¹ÍĞ±¥ÍĞ€ô€ ‰Í±½Ñ1¥ÍĞˆ¤ì(€€€€€½¹ÍĞÅÕ•Éä€ô€ ‰Í±½ÑM•…É ˆ¤¹Ù…±Õ”¹ÑÉ¥´ ¤¹Ñ½1½İ•É…Í” ¤ì(€€€€€±¥ÍĞ¹¥¹¹•É!Q50€ô€ˆˆì(€€€€€ÍÑ…Ñ”¹Í±½ÑI½İÌ€ômtì((€€€€€½¹ÍĞÍ±½ÑÌ€ôÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹Í±½ÑÌ¹™¥±Ñ•È ¡Í±½Ğ¤€ôøì(€€€€€€€¥˜€ …ÅÕ•Éä¤É•ÑÕÉ¸ÑÉÕ”ì(€€€€€€€É•ÑÕÉ¸€‘íÍ±½Ğ¹¹…µ•ô€‘íÍ±½Ğ¹…ÑÑ…¡µ•¹Ñô€‘íÍ±½Ğ¹‰½¹•õ€¹Ñ½1½İ•É…Í” ¤¹¥¹±Õ‘•Ì¡ÅÕ•Éä¤ì(€€€€€ô¤ì((€€€€€™½È€¡½¹ÍĞÍ±½Ğ½˜Í±½ÑÌ¤ì(€€€€€€€½¹ÍĞÉ½Ü€ô‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ‰±…‰•°ˆ¤ì(€€€€€€€É½Ü¹±…ÍÍ9…µ”€ô€‰Í±½Ğµ¥Ñ•´ˆì((€€€€€€€½¹ÍĞ¡•­‰½à€ô‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ‰¥¹ÁÕĞˆ¤ì(€€€€€€€¡•­‰½à¹ÑåÁ”€ô€‰¡•­‰½àˆì(€€€€€€€¡•­‰½à¹¡•­•€ô€…ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹¡…Ì¡Í±½Ğ¹¹…µ”¤ì(€€€€€€€¡•­‰½à¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰¡…¹”ˆ°€ ¤€ôøÍ•ÑM±½ÑY¥Í¥‰±”¡Í±½Ğ¹¹…µ”°¡•­‰½à¹¡•­•¤¤ì((€€€€€€€½¹ÍĞÑ•áĞ€ô‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ‰‘¥Øˆ¤ì(€€€€€€€½¹ÍĞ¹…µ”€ô‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ‰‘¥Øˆ¤ì(€€€€€€€¹…µ”¹±…ÍÍ9…µ”€ô€‰Í±½Ğµ¹…µ”ˆì(€€€€€€€¹…µ”¹Ñ•áÑ½¹Ñ•¹Ğ€ôÍ±½Ğ¹¹…µ”ì(€€€€€€€½¹ÍĞ…ÑÑ…¡µ•¹Ğ€ô‘½Õµ•¹Ğ¹É•…Ñ•±•µ•¹Ğ ‰‘¥Øˆ¤ì(€€€€€€€…ÑÑ…¡µ•¹Ğ¹±…ÍÍ9…µ”€ô€‰Í±½Ğµ…ÑÑ…¡µ•¹Ğˆì(€€€€€€€…ÑÑ…¡µ•¹Ğ¹Ñ•áÑ½¹Ñ•¹Ğ€ôÍ±½Ğ¹…ÑÑ…¡µ•¹ĞñğÍ±½Ğ¹‰½¹”ñğ€‰¹¼Í•ÑÕÀ…ÑÑ…¡µ•¹Ğˆì((€€€€€€€Ñ•áĞ¹…ÁÁ•¹¡¹…µ”°…ÑÑ…¡µ•¹Ğ¤ì(€€€€€€€É½Ü¹…ÁÁ•¹¡¡•­‰½à°Ñ•áĞ¤ì(€€€€€€€±¥ÍĞ¹…ÁÁ•¹‘¡¥±¡É½Ü¤ì(€€€€€€€É½Ü¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°€ ¤€ôøÍ•ÑM•±•Ñ•‘M±½Ğ¡Í±½Ğ¹¹…µ”¤¤ì(€€€€€€€ÍÑ…Ñ”¹Í±½ÑI½İÌ¹ÁÕÍ ¡ìÍ±½Ğ°¡•­‰½à°•±•µ•¹ĞèÉ½Üô¤ì(€€€€€ô(€€€€€ÕÁ‘…Ñ•M±½ÑI½İÍ¡•­• ¤ì(€€€ô((€€€™Õ¹Ñ¥½¸İ¥É•½¹ÑÉ½±Ì ¤ì(€€€€€€ ‰…ÍÍ•ÑM•±•Ğˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰¡…¹”ˆ°€ ¤€ôøÍ•ÑÍÍ•Ğ  ‰…ÍÍ•ÑM•±•Ğˆ¤¹Ù…±Õ”¤¤ì(€€€€€€ ‰Á±…äˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°Á±…å¹¥µ…Ñ¥½¹Ì¤ì(€€€€€€ ‰Á±…å5½‘•Q½±”ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°€ ¤€ôøÍ•ÑA±…å5½‘” …ÍÑ…Ñ”¹Á±…å5½‘”¹•¹…‰±•¤¤ì(€€€€€€ ‰Á±…å5½‘•I•Í•Ğˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°€ ¤€ôøì(€€€€€€€É•Í•ÑA±…åMÑ…Ñ”¡™…±Í”¤ì(€€€€€€€¥˜€¡ÍÑ…Ñ”¹Á±…å5½‘”¹•¹…‰±•¤Í•ÑA±…å5½‘”¡ÑÉÕ”¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ ‹–ŞË¦7ö»¢¾W:¤ˆ¤ì(€€€€€ô¤ì(€€€€€€ ‰ÁÉ•Ù¹¥´ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°€¡•Ù•¹Ğ¤€ôøÍÑ•Á¹¥µ…Ñ¥½¸ ´Ä°•Ù•¹Ğ¹Í¡¥™Ñ-•ä€ü€À€è€Ä¤¤ì(€€€€€€ ‰¹•áÑ¹¥´ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°€¡•Ù•¹Ğ¤€ôøÍÑ•Á¹¥µ…Ñ¥½¸ Ä°•Ù•¹Ğ¹Í¡¥™Ñ-•ä€ü€À€è€Ä¤¤ì(€€€€€€ ‰±•…ÈÄˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°±•…ÉQÉ…¬Ä¤ì(€€€€€€ ‰ÍÑ½Á±°ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°ÍÑ½Á±°¤ì(€€€€€€ ‰Í•ÑÕÁA½Í”ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°É•Í•ÑA½Í”¤ì(€€€€€€ ‰É•½Éˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°Ñ½±•I•½É‘¥¹œ¤ì(€€€€€€ ‰™¥ÑY¥•Üˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°™¥ÑY¥•Ü¤ì(€€€€€€ ‰É•Í•ÑY¥•Üˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°É•Í•ÑY¥•Ü¤ì(€€€€€™½È€¡½¹ÍĞ¥½˜l‰é½½´ˆ°€‰Á…¹`ˆ°€‰Á…¹d‰t¤ì(€€€€€€€€¡¥¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰¥¹ÁÕĞˆ°…ÁÁ±å…µ•É„¤ì(€€€€€€€€¡¥¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰¡…¹”ˆ°…ÁÁ±å…µ•É„¤ì(€€€€€ô(€€€€€€ ‰Í±½ÑM•…É ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰¥¹ÁÕĞˆ°É•¹‘•ÉM±½ÑÌ¤ì(€€€€€€ ‰Í¡½İ±°ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°€ ¤€ôøì(€€€€€€€ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹±•…È ¤ì(€€€€€€€¥˜€¡ÍÑ…Ñ”¹Í­•±•Ñ½¸€˜˜ÍÑ…Ñ”¹Á±…å•È¤ì(€€€€€€€€€ÍÑ…Ñ”¹Á±…å•È¹…¹¥µ…Ñ¥½¹MÑ…Ñ”¹…ÁÁ±ä¡ÍÑ…Ñ”¹Í­•±•Ñ½¸¤ì(€€€€€€€€€ÍÑ…Ñ”¹Í­•±•Ñ½¸¹ÕÁ‘…Ñ•]½É±‘QÉ…¹Í™½É´ ¤ì(€€€€€€€ô(€€€€€€€É•¹‘•ÉM±½ÑÌ ¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ ‹–ŞËšbû’ë–£¦£š>Kšôˆ¤ì(€€€€€€€Í…Ù•M•ÑÑ¥¹Ì ¤ì(€€€€€ô¤ì(€€€€€€ ‰¡¥‘•¥±Ñ•É•ˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±¥¬ˆ°€ ¤€ôøì(€€€€€€€™½È€¡½¹ÍĞÉ½Ü½˜ÍÑ…Ñ”¹Í±½ÑI½İÌ¤ÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹…‘¡É½Ü¹Í±½Ğ¹¹…µ”¤ì(€€€€€€€…ÁÁ±å!¥‘‘•¹M±½ÑÌ ¤ì(€€€€€€€ÕÁ‘…Ñ•M±½ÑI½İÍ¡•­• ¤ì(€€€€€€€Í•ÑMÑ…ÑÕÌ¡ƒ¦jC¢^?š>Kšôè€‘íÍÑ…Ñ”¹¡¥‘‘•¹M±½ÑÌ¹Í¥é•õ€¤ì(€€€€€€€Í…Ù•M•ÑÑ¥¹Ì ¤ì(€€€€€ô¤ì(€€€€€™½È€¡½¹ÍĞ¥½˜l‰…¹¥´Àˆ°€‰…¹¥´Äˆ°€‰±½½ÀÀˆ°€‰±½½ÀÄˆ°€‰Í¥¹±•QÉ…¬‰t¤ì(€€€€€€€€¡¥¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰¡…¹”ˆ°Á±…å¹¥µ…Ñ¥½¹Ì¤ì(€€€€€ô(€€€€€€ ‰µ¥àˆ¤¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰¡…¹”ˆ°€ ¤€ôøì(€€€€€€€Á±…å¹¥µ…Ñ¥½¹Ì ¤ì(€€€€€€€Í…Ù•M•ÑÑ¥¹Ì ¤ì(€€€€€ô¤ì(€€€€€‘½Õµ•¹Ğ¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰­•å‘½İ¸ˆ°€¡•Ù•¹Ğ¤€ôøì(€€€€€€€¥˜€¡•Ù•¹Ğ¹Ñ…É•Ğ€˜˜l‰%9AUPˆ°€‰M1Pˆ°€‰QaQI‰t¹¥¹±Õ‘•Ì¡•Ù•¹Ğ¹Ñ…É•Ğ¹Ñ…9…µ”¤¤É•ÑÕÉ¸ì(€€€€€€€¥˜€¡•Ù•¹Ğ¹­•ä€ôôô€‰ÉÉ½İ1•™Ğˆ¤ì(€€€€€€€€€•Ù•¹Ğ¹ÁÉ•Ù•¹Ñ•™…Õ±Ğ ¤ì(€€€€€€€€€ÍÑ•Á¹¥µ…Ñ¥½¸ ´Ä°•Ù•¹Ğ¹Í¡¥™Ñ-•ä€ü€À€è€Ä¤ì(€€€€€€€ô•±Í”¥˜€¡•Ù•¹Ğ¹­•ä€ôôô€‰ÉÉ½İI¥¡Ğˆ¤ì(€€€€€€€€€•Ù•¹Ğ¹ÁÉ•Ù•¹Ñ•™…Õ±Ğ ¤ì(€€€€€€€€€ÍÑ•Á¹¥µ…Ñ¥½¸ Ä°•Ù•¹Ğ¹Í¡¥™Ñ-•ä€ü€À€è€Ä¤ì(€€€€€€€ô•±Í”¥˜€¡•Ù•¹Ğ¹­•ä¹Ñ½1½İ•É…Í” ¤€ôôô€‰ ˆ¤ì(€€€€€€€€€•Ù•¹Ğ¹ÁÉ•Ù•¹Ñ•™…Õ±Ğ ¤ì(€€€€€€€€€Ñ½±•M•±•Ñ•‘M±½Ğ ¤ì(€€€€€€€ô(€€€€€ô¤ì(€€€ô((€€€™Õ¹Ñ¥½¸­••ÁM±½ÑÍ!¥‘‘•¸ ¤ì(€€€€€¥˜€¡ÍÑ…Ñ”¹Á±…å5½‘”¹•¹…‰±•¤ì(€€€€€€€¥˜€ …ÍÑ…Ñ”¹½Ù•É±…åÉ…İ!½½­•¤ÕÁ‘…Ñ•A±…å½ÑÌ ¤ì(€€€€€ô•±Í”ì(€€€€€€€…ÁÁ±å!¥‘‘•¹M±½ÑÌ ¤ì(€€€€€ô(€€€€€¥˜€¡ÍÑ…Ñ”¹É•½É‘•È€˜˜ÍÑ…Ñ”¹É•½É‘•È¹ÍÑ…Ñ”€ôôô€‰É•½É‘¥¹œˆ¤ì(€€€€€€€½¹ÍĞÍ•½¹‘Ì€ô5…Ñ ¹™±½½È ¡Á•É™½Éµ…¹”¹¹½Ü ¤€´ÍÑ…Ñ”¹É•½É‘¥¹MÑ…ÉÑ•‘Ğ¤€¼€ÄÀÀÀ¤ì(€€€€€€€€ ‰ÍÑ…ÑÕÌˆ¤¹Ñ•áÑ½¹Ñ•¹Ğ€ôƒ–öW–"Û’â´¸¸¸€‘íÍ•½¹‘ÍõÍ€ì(€€€€€ô(€€€€€É•ÅÕ•ÍÑ¹¥µ…Ñ¥½¹É…µ”¡­••ÁM±½ÑÍ!¥‘‘•¸¤ì(€€€ô((€€€™Õ¹Ñ¥½¸ÍÑ…ÉÑ=Ù•É±…å1½½À ¤ì(€€€€€¥˜€¡ÍÑ…Ñ”¹½Ù•É±…å1½½ÁMÑ…ÉÑ•¤É•ÑÕÉ¸ì(€€€€€ÍÑ…Ñ”¹½Ù•É±…å1½½ÁMÑ…ÉÑ•€ôÑÉÕ”ì(€€€€€É•ÅÕ•ÍÑ¹¥µ…Ñ¥½¹É…µ”¡­••ÁM±½ÑÍ!¥‘‘•¸¤ì(€€€ô((€€€™Õ¹Ñ¥½¸É•…Ñ•A±…å•È ¤ì(€€€€€¥˜€ …ÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¤É•ÑÕÉ¸ì(€€€€€¥˜€¡ÍÑ…Ñ”¹É•½É‘•È€˜˜ÍÑ…Ñ”¹É•½É‘•È¹ÍÑ…Ñ”€ôôô€‰É•½É‘¥¹œˆ¤ÍÑ½ÁI•½É‘¥¹œ ¤ì(€€€€€¥˜€¡ÍÑ…Ñ”¹Á±…å•È€˜˜ÑåÁ•½˜ÍÑ…Ñ”¹Á±…å•È¹‘¥ÍÁ½Í”€ôôô€‰™Õ¹Ñ¥½¸ˆ¤ì(€€€€€€€ÍÑ…Ñ”¹Á±…å•È¹‘¥ÍÁ½Í” ¤ì(€€€€€ô(€€€€€ÍÑ…Ñ”¹Á±…å•È€ô¹Õ±°ì(€€€€€ÍÑ…Ñ”¹Í­•±•Ñ½¸€ô¹Õ±°ì(€€€€€ÍÑ…Ñ”¹‰…Í•Y¥•İÁ½ÉĞ€ô¹Õ±°ì(€€€€€ÍÑ…Ñ”¹½Ù•É±…åÉ…İ!½½­•€ô™…±Í”ì(€€€€€€ ‰Á±…å•Èˆ¤¹¥¹¹•É!Q50€ô€ˆˆì(€€€€€Í•ÑMÑ…ÑÕÌ ‹–*ƒ¢öôMÁ¥¹”A±…å•È¸¸¸ˆ¤ì(€€€€€½¹ÍĞÍ­•±•Ñ½¹½¹™¥œ€ôÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹Í­•±•Ñ½¸¹•¹‘Í]¥Ñ  ˆ¹Í­•°ˆ¤(€€€€€€€€üìÍ­•±UÉ°èÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹Í­•±•Ñ½¸ô(€€€€€€€€èì©Í½¹UÉ°èÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹Í­•±•Ñ½¸ôì((€€€€€¹•ÜÍÁ¥¹”¹MÁ¥¹•A±…å•È ‰Á±…å•Èˆ°ì(€€€€€€€€¸¸¹Í­•±•Ñ½¹½¹™¥œ°(€€€€€€€…Ñ±…ÍUÉ°èÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹…Ñ±…Ì°(€€€€€€€…¹¥µ…Ñ¥½¸è€ ‰…¹¥´Àˆ¤¹Ù…±Õ”°(€€€€€€€…±Á¡„èÑÉÕ”°(€€€€€€€ÁÉ•µÕ±Ñ¥Á±¥•‘±Á¡„è™…±Í”°(€€€€€€€‰…­É½Õ¹‘½±½Èè€ˆŒÄÀÄÄÄÑ™˜ˆ°(€€€€€€€Í¡½İ½¹ÑÉ½±Ìè™…±Í”°(€€€€€€€ÁÉ•Í•ÉÙ•É…İ¥¹	Õ™™•ÈèÑÉÕ”°(€€€€€€€ÕÁ‘…Ñ”è€ ¤€ôøì(€€€€€€€€€¥˜€¡ÍÑ…Ñ”¹Á±…å5½‘”¹•¹…‰±•¤ì(€€€€€€€€€€€ÕÁ‘…Ñ•A±…å½ÑÌ ¤ì(€€€€€€€€€ô•±Í”ì(€€€€€€€€€€€…ÁÁ±å!¥‘‘•¹M±½ÑÌ ¤ì(€€€€€€€€€ô(€€€€€€€ô°(€€€€€€€ÍÕ•ÍÌè€¡Á±…å•È¤€ôøì(€€€€€€€€€ÍÑ…Ñ”¹Á±…å•È€ôÁ±…å•Èì(€€€€€€€€€ÍÑ…Ñ”¹Í­•±•Ñ½¸€ôÁ±…å•È¹Í­•±•Ñ½¸ì(€€€€€€€€€ÍÑ…Ñ”¹½Ù•É±…åÉ…İ!½½­•€ôÑÉÕ”ì(€€€€€€€€€ÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹…¹¥µ…Ñ¥½¹Ì€ôÁ±…å•È¹Í­•±•Ñ½¸¹‘…Ñ„¹…¹¥µ…Ñ¥½¹Ì¹µ…À ¡…¹¥µ…Ñ¥½¸¤€ôø…¹¥µ…Ñ¥½¸¹¹…µ”¤ì(€€€€€€€€€ÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹Í±½ÑÌ€ôÁ±…å•È¹Í­•±•Ñ½¸¹‘…Ñ„¹Í±½ÑÌ¹µ…À ¡Í±½Ğ¤€ôø€¡ì(€€€€€€€€€€€¹…µ”èÍ±½Ğ¹¹…µ”°(€€€€€€€€€€€‰½¹”è€¡Í±½Ğ¹‰½¹•…Ñ„€˜˜Í±½Ğ¹‰½¹•…Ñ„¹¹…µ”¤ñğ€¡Í±½Ğ¹‰½¹”€˜˜Í±½Ğ¹‰½¹”¹¹…µ”¤ñğ€ˆˆ°(€€€€€€€€€€€…ÑÑ…¡µ•¹ĞèÍ±½Ğ¹…ÑÑ…¡µ•¹Ñ9…µ”ñğ€ˆˆ°(€€€€€€€€€ô¤¤ì(€€€€€€€€€™¥±±¹¥µ…Ñ¥½¹Ì¡ÍÑ…Ñ”¹µ•Ñ…‘…Ñ„¹…¹¥µ…Ñ¥½¹Ì¤ì(€€€€€€€€€É•ÍÑ½É•M•ÑÑ¥¹Ì ¤ì(€€€€€€€€€É•¹‘•ÉM±½ÑÌ ¤ì(€€€€€€€€€ÕÁ‘…Ñ•5•Ñ„ ¤ì(€€€€€€€€€‰Õ¥±‘A±…åA½¥¹ÑÌ ¤ì(€€€€€€€€€Á±…å¹¥µ…Ñ¥½¹Ì ¤ì(€€€€€€€€€ÍÑ…ÉÑ=Ù•É±…å1½½À ¤ì(€€€€€€€ô°(€€€€€€€•ÉÉ½Èè€¡Á±…å•È°É•…Í½¸¤€ôøì(€€€€€€€€€½¹Í½±”¹•ÉÉ½È¡É•…Í½¸¤ì(€€€€€€€€€Í•ÑMÑ…ÑÕÌ¡ƒ–*ƒ¢ö÷–’Ç¢Ò”è€‘íÉ•…Í½¹õ€¤ì(€€€€€€€ô°(€€€€€ô¤ì(€€€ô((€€€…Íå¹Œ™Õ¹Ñ¥½¸‰½½Ğ ¤ì(€€€€€¥˜€¡ÑåÁ•½˜ÍÁ¥¹”€ôôô€‰Õ¹‘•™¥¹•ˆ¤ì(€€€€€€€Ñ¡É½Ü¹•ÜÉÉ½È ‰MÁ¥¹”A±…å•ÈÉÕ¹Ñ¥µ”ƒšr«–*ƒ¢ö÷¾ò3¢¾ßšš~—öGîsš"X8ƒ¢ºÿ¦^¸ˆ¤ì(€€€€€ô(€€€€€İ¥¹‘½Ü¹ÍÁ¥¹•IÕ¹Ñ¥µ”€ôÍÁ¥¹”ì(€€€€€±•ĞÉ•Ì€ô…İ…¥Ğ™•Ñ  ˆ¸½…ÍÍ•ÑÌ½µ…¹¥™•ÍĞ¹©Í½¸ˆ¤¹…Ñ   ¤€ôø¹Õ±°¤ì(€€€€€¥˜€ …É•Ìñğ€…É•Ì¹½¬¤ì(€€€€€€€É•Ì€ô…İ…¥Ğ™•Ñ  ˆ½…Á¤½µ•Ñ…‘…Ñ„ˆ¤¹…Ñ   ¤€ôø¹Õ±°¤ì(€€€€€ô(€€€€€¥˜€ …É•Ìñğ€…É•Ì¹½¬¤ì(€€€€€€€Ñ¡É½Ü¹•ÜÉÉ½È ‹š^ƒšÎW¢¾ï–>XMÁ¥¹”ƒ¢ÖšêCšâ–6Tˆ¤ì(€€€€€ô(€€€€€½¹ÍĞµ…¹¥™•ÍĞ€ô…İ…¥ĞÉ•Ì¹©Í½¸ ¤ì(€€€€€ÍÑ…Ñ”¹…ÍÍ•ÑÌ€ô¹½Éµ…±¥é•ÍÍ•ÑÌ¡µ…¹¥™•ÍĞ¤ì(€€€€€™¥±±ÍÍ•ÑM•±•Ğ ¤ì(€€€€€İ¥É•½¹ÑÉ½±Ì ¤ì(€€€€€İ¥É•MÑ…•É…œ ¤ì(€€€€€Í•ÑÍÍ•Ğ¡±½…±MÑ½É…”¹•Ñ%Ñ•´ ‰ÍÁ¥¹•AÉ•Ù¥•İÍÍ•Ñ%ˆ¤ñğÍÑ…Ñ”¹…ÍÍ•ÑÍlÁt¹¥°™…±Í”¤ì(€€€ô((€€€‰½½Ğ ¤¹…Ñ  ¡•ÉÉ½È¤€ôøì(€€€€€½¹Í½±”¹•ÉÉ½È¡•ÉÉ½È¤ì(€€€€€Í•ÑMÑ…ÑÕÌ¡ƒ–B¿–*£–’Ç¢Ò”è€‘í•ÉÉ½È¹µ•ÍÍ…•õ€¤ì(€€€ô¤ì(€€ğ½ÍÉ¥ÁĞø(ğ½‰½‘äø(ğ½¡Ñµ°ø(
